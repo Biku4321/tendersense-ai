@@ -1,12 +1,3 @@
-"""
-OCR Engine
-----------
-Primary:  Tesseract (local, free)
-Fallback: Google Document AI (cloud, requires credentials)
-
-Falls back automatically when Tesseract confidence is below threshold.
-"""
-
 import io
 import logging
 from dataclasses import dataclass
@@ -16,13 +7,13 @@ from PIL import Image
 
 logger = logging.getLogger(__name__)
 
-OCR_CONFIDENCE_THRESHOLD = 0.60  # Below this → try cloud fallback
+OCR_CONFIDENCE_THRESHOLD = 0.60
 
 
 @dataclass
 class OCRResult:
     text: str
-    confidence: float       # 0.0–1.0
+    confidence: float
     engine_used: str        # "tesseract" | "google_document_ai" | "none"
 
 
@@ -31,7 +22,6 @@ def _tesseract_ocr(image: Image.Image) -> OCRResult:
     try:
         import pytesseract
 
-        # Get detailed output with confidence per word
         data = pytesseract.image_to_data(
             image,
             lang="eng",
@@ -83,8 +73,6 @@ def _google_document_ai_ocr(image_bytes: bytes, mime_type: str = "image/png") ->
         result = client.process_document(request=request)
 
         text = result.document.text
-        # Google Document AI doesn't expose a single confidence score;
-        # use presence of text as a proxy — treat as high confidence if text found
         confidence = 0.90 if text.strip() else 0.0
 
         return OCRResult(text=text, confidence=confidence, engine_used="google_document_ai")

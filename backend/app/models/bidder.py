@@ -13,12 +13,12 @@ class DocumentType(str, Enum):
 
 class ExtractedValue(BaseModel):
     criterion_id: str
-    raw_text: str                       # The exact passage found in the document
+    raw_text: str
     parsed_value: Optional[str] = None  # Normalised value, e.g. "5.2", "3", "true"
-    source_document: str                # Filename of the document this came from
+    source_document: str
     page_number: Optional[int] = None
     ocr_confidence: Optional[float] = None  # 0–1, None if not OCR'd
-    extraction_confidence: float = 1.0      # LLM confidence in the extraction
+    extraction_confidence: float = 1.0
 
 
 class BidDocument(BaseModel):

@@ -1,11 +1,3 @@
-"""
-Criteria Extractor
-------------------
-Uses the LLM to extract structured eligibility criteria from tender document text.
-
-Output: list[Criterion] with type, threshold, mandatory flag, and comparison operator.
-"""
-
 import logging
 import uuid
 from typing import Any

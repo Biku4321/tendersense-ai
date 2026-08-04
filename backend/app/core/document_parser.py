@@ -1,10 +1,3 @@
-"""
-Document Parser
----------------
-Accepts PDF (text + scanned), DOCX, and image files.
-Returns plain text + metadata about how it was extracted.
-"""
-
 import io
 import logging
 from dataclasses import dataclass
@@ -19,7 +12,7 @@ SUPPORTED_DOC_TYPES = {".pdf", ".docx", ".doc"} | SUPPORTED_IMAGE_TYPES
 @dataclass
 class ParsedDocument:
     text: str
-    doc_type: str               # "pdf_text" | "pdf_scanned" | "word" | "image"
+    doc_type: str               
     ocr_used: bool
     ocr_confidence: float | None
     page_count: int | None
@@ -31,7 +24,7 @@ def _extract_pdf(file_bytes: bytes) -> ParsedDocument:
     - First attempt direct text extraction (PyMuPDF).
     - If little/no text found, treat pages as images and OCR them.
     """
-    import fitz  # PyMuPDF
+    import fitz
     from app.core.ocr_engine import ocr_image
     from PIL import Image
 
@@ -44,12 +37,10 @@ def _extract_pdf(file_bytes: bytes) -> ParsedDocument:
         text = page.get_text("text").strip()
 
         if len(text) > 50:
-            # Enough real text — use it directly
             pages_text.append(text)
         else:
-            # Scanned page — render to image then OCR
             ocr_used = True
-            mat = fitz.Matrix(2.0, 2.0)  # 2x zoom for better OCR quality
+            mat = fitz.Matrix(2.0, 2.0)  
             pix = page.get_pixmap(matrix=mat)
             img_bytes = pix.tobytes("png")
 
@@ -79,7 +70,6 @@ def _extract_word(file_bytes: bytes) -> ParsedDocument:
     doc = Document(io.BytesIO(file_bytes))
     paragraphs = [p.text for p in doc.paragraphs if p.text.strip()]
 
-    # Also pull text from tables
     for table in doc.tables:
         for row in table.rows:
             row_text = " | ".join(cell.text.strip() for cell in row.cells if cell.text.strip())
@@ -113,10 +103,6 @@ def _extract_image(file_bytes: bytes, suffix: str) -> ParsedDocument:
 
 
 def parse_document(file_path: Path) -> ParsedDocument:
-    """
-    Main entry point.
-    Dispatches to the right extractor based on file extension.
-    """
     suffix = file_path.suffix.lower()
     file_bytes = file_path.read_bytes()
 

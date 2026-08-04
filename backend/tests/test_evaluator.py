@@ -1,8 +1,3 @@
-"""
-Tests for the evaluator — pure logic, no LLM or file I/O needed.
-Run with: pytest tests/test_evaluator.py -v
-"""
-
 import pytest
 from app.core.evaluator import _evaluate_criterion, evaluate_bidder
 from app.models.bidder import Bidder, BidDocument, ExtractedValue, DocumentType
@@ -41,7 +36,6 @@ def make_extracted(
     )
 
 
-# ── Criterion-level tests ─────────────────────────────────────────────────────
 
 class TestEvaluateCriterion:
 
@@ -97,7 +91,6 @@ class TestEvaluateCriterion:
         assert verdict.expected_value
 
 
-# ── Overall bidder evaluation tests ──────────────────────────────────────────
 
 def make_tender(criteria: list[Criterion]) -> TenderDocument:
     return TenderDocument(
@@ -136,7 +129,7 @@ class TestEvaluateBidder:
             make_criterion("c2", label="GST", threshold="valid", comparison="exists"),
         ]
         values = [
-            make_extracted("c1", "2.0"),   # below threshold
+            make_extracted("c1", "2.0"),   
             make_extracted("c2", "Valid", source_document="gst.pdf"),
         ]
         tender = make_tender(criteria)

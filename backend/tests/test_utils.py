@@ -1,8 +1,3 @@
-"""
-Tests for text utilities and file helpers — no external dependencies.
-Run with: pytest tests/test_utils.py -v
-"""
-
 from app.utils.text_utils import normalise_whitespace, extract_inr_amount, truncate
 from app.utils.file_utils import is_allowed_file, file_sha256, human_readable_size
 
@@ -20,7 +15,7 @@ class TestTextUtils:
 
     def test_extract_inr_lakh(self):
         result = extract_inr_amount("50 lakh")
-        assert result == 0.5  # 50 lakh = 0.5 crore
+        assert result == 0.5  
 
     def test_extract_inr_none(self):
         assert extract_inr_amount("not a number") is None

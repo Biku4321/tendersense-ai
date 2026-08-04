@@ -21,14 +21,13 @@ class CriterionVerdict(BaseModel):
     criterion_label: str
     status: VerdictStatus
 
-    # Explainability — every field here is mandatory (non-negotiable requirement)
     source_document: str
     extracted_value: Optional[str]
-    expected_value: str                 # The threshold / requirement from the tender
-    reason: str                         # Plain-English explanation of the decision
+    expected_value: str
+    reason: str
     ocr_confidence: Optional[float] = None
     extraction_confidence: float = 1.0
-    review_reason: Optional[str] = None  # Only set when status == MANUAL_REVIEW
+    review_reason: Optional[str] = None
 
 
 class BidderEvaluation(BaseModel):

@@ -9,7 +9,12 @@ dist/
 build/
 .venv/
 venv/
+.myenv
+myenv/
 env/
+SETUP_DB.md
+reports/
+uploads/
 
 # Environment
 .env

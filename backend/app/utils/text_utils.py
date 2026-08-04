@@ -1,5 +1,3 @@
-"""Text normalisation helpers used across the pipeline."""
-
 import re
 
 

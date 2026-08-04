@@ -1,12 +1,3 @@
-"""
-Bid Parser
-----------
-Given a bidder's document text and the list of criteria from the tender,
-uses the LLM to extract the specific values that map to each criterion.
-
-Handles variation in how bidders present the same information.
-"""
-
 import logging
 from typing import Any
 
@@ -121,7 +112,6 @@ Extract the value or evidence for each criterion from the bidder's documents.
         except Exception as e:
             logger.warning(f"Skipping malformed extracted value {item}: {e}")
 
-    # Ensure every criterion has an entry (even if not found)
     found_ids = {ev.criterion_id for ev in extracted}
     for c in criteria:
         if c.id not in found_ids:

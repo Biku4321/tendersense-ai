@@ -1,10 +1,3 @@
-"""
-Report Generator
-----------------
-Assembles the final EvaluationReport from individual BidderEvaluations.
-Attaches the audit log and computes summary statistics.
-"""
-
 import uuid
 from datetime import datetime, timezone
 

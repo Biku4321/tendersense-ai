@@ -1,151 +1,221 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Upload, FileText, X, CheckCircle, Plus, Trash2, ChevronRight } from 'lucide-react'
 import { uploadTender, uploadBidder } from '../api/client'
 import useTenderStore from '../store/useTenderStore'
 
-export default function Upload() {
+const ACCEPT = '.pdf,.docx,.doc,.jpg,.jpeg,.png,.tiff,.webp'
+
+export default function UploadPage() {
   const navigate = useNavigate()
-  const { setTender, addBidder, setStep } = useTenderStore()
-
-  const [tenderFile, setTenderFile] = useState(null)
-  const [tenderUploading, setTenderUploading] = useState(false)
+  const { setTender, addBidder, bidders } = useTenderStore()
   const [tender, setLocalTender] = useState(null)
-  const [error, setError] = useState('')
+  const [tenderFile, setTenderFile] = useState(null)
+  const [tenderLoading, setTenderLoading] = useState(false)
+  const [tenderError, setTenderError] = useState('')
+  const [dragOver, setDragOver] = useState(false)
 
-  // Bidder form
   const [bidderName, setBidderName] = useState('')
   const [bidderFiles, setBidderFiles] = useState([])
-  const [bidders, setBidders] = useState([])
-  const [bidderUploading, setBidderUploading] = useState(false)
-  const bidderFileRef = useRef()
+  const [bidderLoading, setBidderLoading] = useState(false)
+  const [bidderError, setBidderError] = useState('')
+  const bidderRef = useRef()
+
+  const [localBidders, setLocalBidders] = useState([])
+
+  const handleDrop = useCallback((e) => {
+    e.preventDefault(); setDragOver(false)
+    const f = e.dataTransfer.files[0]
+    if (f) setTenderFile(f)
+  }, [])
 
   const handleTenderUpload = async () => {
     if (!tenderFile) return
-    setTenderUploading(true)
-    setError('')
+    setTenderLoading(true); setTenderError('')
     try {
-      const res = await uploadTender(tenderFile)
-      setLocalTender(res.data)
-      setTender(res.data)
-    } catch (e) {
-      setError(e.response?.data?.detail || 'Tender upload failed')
-    } finally {
-      setTenderUploading(false)
-    }
+      const { data } = await uploadTender(tenderFile)
+      setLocalTender(data); setTender(data)
+    } catch (err) {
+      setTenderError(err.response?.data?.detail || 'Upload failed. Check file format.')
+    } finally { setTenderLoading(false) }
   }
 
   const handleAddBidder = async () => {
     if (!bidderName.trim() || !bidderFiles.length || !tender) return
-    setBidderUploading(true)
-    setError('')
+    setBidderLoading(true); setBidderError('')
     try {
-      const res = await uploadBidder(bidderName, tender.id, bidderFiles)
-      const b = { ...res.data, status: 'done' }
-      setBidders((prev) => [...prev, b])
+      const { data } = await uploadBidder(bidderName.trim(), tender.id, bidderFiles)
+      const b = { ...data, localName: bidderName.trim() }
+      setLocalBidders(p => [...p, b])
       addBidder(b)
-      setBidderName('')
-      setBidderFiles([])
-      if (bidderFileRef.current) bidderFileRef.current.value = ''
-    } catch (e) {
-      setError(e.response?.data?.detail || 'Bidder upload failed')
-    } finally {
-      setBidderUploading(false)
-    }
+      setBidderName(''); setBidderFiles([])
+      if (bidderRef.current) bidderRef.current.value = ''
+    } catch (err) {
+      setBidderError(err.response?.data?.detail || 'Bidder upload failed.')
+    } finally { setBidderLoading(false) }
   }
 
-  const handleNext = () => {
-    setStep('criteria')
-    navigate('/criteria')
+  const removeBidder = (id) => {
+    setLocalBidders(p => p.filter(b => b.id !== id))
   }
 
   return (
-    <div style={{ maxWidth: 640, margin: '0 auto' }} className="fade-in">
-      <h1 style={h1}>Upload Documents</h1>
-      <p style={sub}>Upload the tender and all bidder submissions. Accepts PDF, DOCX, scanned images, and photographs.</p>
+    <div className="fade-up" style={{ maxWidth:700 }}>
+      <div style={{ marginBottom:28 }}>
+        <h1 style={H1}>Upload Documents</h1>
+        <p style={SUB}>Upload the tender document and all bidder submissions. Supports PDF, DOCX, scanned images, and photographs — OCR included.</p>
+      </div>
 
-      {error && <div style={errBox}>{error}</div>}
-
-      {/* ── Tender ── */}
-      <section style={section}>
-        <label style={labelStyle}>Tender Document</label>
-        <div style={dropZone(!!tender)}>
-          {tender
-            ? <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 22, marginBottom: 6 }}>✓</div>
-                <div style={{ color: '#34d399', fontSize: 13 }}>{tender.filename}</div>
-                <div style={{ color: '#475569', fontSize: 11, marginTop: 3 }}>
-                  {tender.criteria?.length || 0} criteria extracted
+      {/* ── Tender section ── */}
+      <SectionCard title="1. Tender Document" done={!!tender}>
+        {tender ? (
+          <div style={{ display:'flex', alignItems:'center', gap:14, padding:'16px 20px', borderRadius:10, background:'rgba(16,185,129,0.05)', border:'1px solid rgba(16,185,129,0.2)' }}>
+            <div style={{ width:40, height:40, borderRadius:10, background:'rgba(16,185,129,0.12)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+              <CheckCircle size={20} color="#10b981" />
+            </div>
+            <div style={{ flex:1 }}>
+              <div style={{ fontSize:14, fontWeight:600, color:'var(--text-primary)', marginBottom:3 }}>{tender.filename}</div>
+              <div style={{ fontSize:12, color:'var(--text-muted)' }}>
+                {tender.criteria?.length || 0} criteria extracted ·{' '}
+                Confidence: <span style={{ color:'#10b981', fontWeight:600 }}>{((tender.extraction_confidence||0)*100).toFixed(0)}%</span>
+              </div>
+            </div>
+            <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
+              {tender.criteria?.slice(0,3).map(c => (
+                <span key={c.id} className="badge badge-blue" style={{ fontSize:10 }}>{c.type}</span>
+              ))}
+              {(tender.criteria?.length||0) > 3 && <span className="badge badge-gray" style={{ fontSize:10 }}>+{tender.criteria.length-3}</span>}
+            </div>
+          </div>
+        ) : (
+          <>
+            <div
+              className={`drop-zone ${dragOver ? 'drag-over' : ''} ${tenderFile ? 'done' : ''}`}
+              onDragOver={e => { e.preventDefault(); setDragOver(true) }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={handleDrop}
+              onClick={() => !tenderFile && document.getElementById('tender-input').click()}
+              style={{ cursor: tenderFile ? 'default' : 'pointer' }}>
+              <input id="tender-input" type="file" accept={ACCEPT} style={{ display:'none' }} onChange={e => setTenderFile(e.target.files[0])} />
+              {tenderFile ? (
+                <div>
+                  <FileText size={32} color="#3b82f6" style={{ margin:'0 auto 12px' }} />
+                  <div style={{ fontSize:14, fontWeight:600, color:'var(--text-primary)', marginBottom:4 }}>{tenderFile.name}</div>
+                  <div style={{ fontSize:12, color:'var(--text-muted)' }}>{(tenderFile.size/1024/1024).toFixed(2)} MB</div>
                 </div>
-              </div>
-            : <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 28, opacity: 0.3, marginBottom: 6 }}>📄</div>
-                <input type="file" accept=".pdf,.docx,.doc,.jpg,.jpeg,.png"
-                  onChange={(e) => setTenderFile(e.target.files[0])}
-                  style={{ color: '#94a3b8', fontSize: 12 }} />
-                <div style={{ color: '#475569', fontSize: 11, marginTop: 6 }}>PDF, DOCX, JPG, PNG</div>
-              </div>
-          }
-        </div>
-        {!tender && (
-          <button onClick={handleTenderUpload} disabled={!tenderFile || tenderUploading} style={primaryBtn}>
-            {tenderUploading ? <span className="spin" style={{ display: 'inline-block' }}>⟳</span> : 'Upload & Extract Criteria'}
-          </button>
+              ) : (
+                <div>
+                  <Upload size={32} color="var(--text-muted)" style={{ margin:'0 auto 14px' }} />
+                  <div style={{ fontSize:14, fontWeight:600, color:'var(--text-secondary)', marginBottom:6 }}>Drop tender document here</div>
+                  <div style={{ fontSize:12, color:'var(--text-muted)' }}>or click to browse · PDF, DOCX, JPG, PNG</div>
+                </div>
+              )}
+            </div>
+            {tenderError && <ErrorMsg msg={tenderError} />}
+            <button onClick={handleTenderUpload} disabled={!tenderFile || tenderLoading} className="btn btn-primary" style={{ width:'100%', padding:'12px' }}>
+              {tenderLoading ? <><span className="spin">⟳</span> Extracting criteria…</> : 'Upload & Extract Criteria'}
+            </button>
+          </>
         )}
-      </section>
+      </SectionCard>
 
-      {/* ── Bidders ── */}
+      {/* ── Bidders section ── */}
       {tender && (
-        <section style={section}>
-          <label style={labelStyle}>Add Bidder Submissions</label>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 14 }}>
-            <input value={bidderName} onChange={(e) => setBidderName(e.target.value)}
-              placeholder="Bidder / Company name"
-              style={inputStyle} />
-            <input ref={bidderFileRef} type="file" multiple
-              accept=".pdf,.docx,.doc,.jpg,.jpeg,.png"
-              onChange={(e) => setBidderFiles(Array.from(e.target.files))}
-              style={{ ...inputStyle, paddingTop: 8 }} />
-            <button onClick={handleAddBidder}
-              disabled={!bidderName.trim() || !bidderFiles.length || bidderUploading}
-              style={secondaryBtn}>
-              {bidderUploading ? <span className="spin" style={{ display: 'inline-block' }}>⟳</span> : '+ Add Bidder'}
+        <SectionCard title="2. Add Bidder Submissions" done={localBidders.length > 0}>
+          <div style={{ display:'grid', gap:10, marginBottom:14 }}>
+            <div>
+              <label style={LABEL}>Company / Bidder name</label>
+              <input className="input" value={bidderName} onChange={e => setBidderName(e.target.value)}
+                placeholder="e.g. M/s Apex Solutions Ltd"
+                onKeyDown={e => e.key === 'Enter' && bidderFiles.length && handleAddBidder()} />
+            </div>
+            <div>
+              <label style={LABEL}>Documents (multiple allowed)</label>
+              <input ref={bidderRef} type="file" multiple accept={ACCEPT}
+                onChange={e => setBidderFiles(Array.from(e.target.files))}
+                style={{ display:'block', width:'100%', padding:'10px 14px', background:'var(--bg-raised)', border:'1px solid var(--border-default)', borderRadius:10, color:'var(--text-secondary)', fontSize:13, cursor:'pointer' }} />
+              {bidderFiles.length > 0 && (
+                <div style={{ marginTop:8, display:'flex', gap:6, flexWrap:'wrap' }}>
+                  {bidderFiles.map((f,i) => (
+                    <span key={i} className="badge badge-blue" style={{ fontSize:11 }}>
+                      <FileText size={10} /> {f.name}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+            {bidderError && <ErrorMsg msg={bidderError} />}
+            <button onClick={handleAddBidder} disabled={!bidderName.trim() || !bidderFiles.length || bidderLoading} className="btn btn-ghost" style={{ gap:8 }}>
+              {bidderLoading ? <><span className="spin">⟳</span> Uploading…</> : <><Plus size={15} /> Add Bidder</>}
             </button>
           </div>
 
-          {bidders.map((b, i) => (
-            <div key={b.id} style={bidderRow}>
-              <span style={{ color: '#475569', fontSize: 11 }}>{i + 1}.</span>
-              <span style={{ fontSize: 13, color: '#94a3b8' }}>{b.name}</span>
-              <span style={greenTag}>{b.documents?.length || 0} doc{b.documents?.length !== 1 ? 's' : ''}</span>
+          {/* Bidder list */}
+          {localBidders.length > 0 && (
+            <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
+              <div style={{ fontSize:11, fontWeight:700, color:'var(--text-muted)', letterSpacing:'0.07em', textTransform:'uppercase', marginBottom:4 }}>
+                {localBidders.length} bidder{localBidders.length !== 1 ? 's' : ''} added
+              </div>
+              {localBidders.map((b, i) => (
+                <div key={b.id} style={{ display:'flex', alignItems:'center', gap:12, padding:'11px 16px', borderRadius:10, background:'var(--bg-raised)', border:'1px solid var(--border-faint)' }}>
+                  <div style={{ width:28, height:28, borderRadius:8, background:'rgba(59,130,246,0.1)', border:'1px solid rgba(59,130,246,0.2)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:12, fontWeight:700, color:'#60a5fa', flexShrink:0 }}>
+                    {i+1}
+                  </div>
+                  <div style={{ flex:1 }}>
+                    <div style={{ fontSize:13, fontWeight:600, color:'var(--text-primary)' }}>{b.name}</div>
+                    <div style={{ fontSize:11, color:'var(--text-muted)', marginTop:2 }}>
+                      {b.documents?.length || 0} document{b.documents?.length !== 1 ? 's' : ''} parsed
+                    </div>
+                  </div>
+                  <span className="badge badge-green" style={{ fontSize:10 }}>Ready</span>
+                  <button onClick={() => removeBidder(b.id)} className="btn btn-icon" style={{ background:'none', border:'none', color:'var(--text-muted)', cursor:'pointer' }}>
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              ))}
             </div>
-          ))}
-        </section>
+          )}
+        </SectionCard>
       )}
 
-      {/* ── Next ── */}
-      {tender && bidders.length > 0 && (
-        <button onClick={handleNext} style={{ ...primaryBtn, marginTop: 8, background: 'linear-gradient(135deg,#3b82f6,#06b6d4)', border: 'none' }}>
-          Review Criteria →
-        </button>
+      {/* ── Next button ── */}
+      {tender && localBidders.length > 0 && (
+        <div style={{ marginTop:8 }}>
+          <button onClick={() => navigate('/app/criteria')} className="btn btn-primary" style={{ width:'100%', padding:'14px', fontSize:15, gap:10 }}>
+            Review Extracted Criteria
+            <ChevronRight size={18} />
+          </button>
+          <p style={{ textAlign:'center', fontSize:12, color:'var(--text-muted)', marginTop:10 }}>
+            {tender.criteria?.length || 0} criteria · {localBidders.length} bidders ready for evaluation
+          </p>
+        </div>
       )}
     </div>
   )
 }
 
-/* ── Styles ── */
-const h1 = { fontFamily: 'Syne, sans-serif', fontSize: 28, fontWeight: 800, letterSpacing: '-0.03em', marginBottom: 8, color: '#f1f5f9' }
-const sub = { color: '#64748b', fontSize: 13, lineHeight: 1.6, marginBottom: 28 }
-const section = { marginBottom: 28 }
-const labelStyle = { display: 'block', fontSize: 11, color: '#64748b', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 10 }
-const dropZone = (done) => ({
-  border: `1px dashed ${done ? 'rgba(16,185,129,0.4)' : 'rgba(255,255,255,0.1)'}`,
-  borderRadius: 10, padding: '28px 20px',
-  background: done ? 'rgba(16,185,129,0.04)' : 'rgba(255,255,255,0.02)',
-  marginBottom: 12,
-})
-const primaryBtn = { width: '100%', padding: '11px 20px', borderRadius: 8, border: '1px solid rgba(59,130,246,0.4)', background: 'rgba(59,130,246,0.1)', color: '#60a5fa', fontSize: 13, cursor: 'pointer', fontFamily: 'inherit', letterSpacing: '0.04em', fontWeight: 600 }
-const secondaryBtn = { padding: '9px 16px', borderRadius: 7, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.04)', color: '#94a3b8', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }
-const inputStyle = { padding: '9px 12px', borderRadius: 7, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.03)', color: '#e2e8f0', fontSize: 13, fontFamily: 'inherit', outline: 'none', width: '100%' }
-const bidderRow = { display: 'flex', alignItems: 'center', gap: 10, padding: '9px 14px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.02)', marginBottom: 6 }
-const greenTag = { marginLeft: 'auto', fontSize: 10, color: '#34d399', background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.2)', borderRadius: 4, padding: '2px 8px' }
-const errBox = { marginBottom: 16, padding: '10px 14px', borderRadius: 8, border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.08)', color: '#f87171', fontSize: 13 }
+function SectionCard({ title, done, children }) {
+  return (
+    <div className="glass" style={{ padding:24, marginBottom:16 }}>
+      <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:20 }}>
+        <div style={{ width:22, height:22, borderRadius:'50%', background: done ? '#10b981' : 'var(--bg-overlay)', border: done ? 'none' : '1px solid var(--border-default)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+          {done ? <CheckCircle size={14} color="white" /> : <div style={{ width:6, height:6, borderRadius:'50%', background:'var(--text-muted)' }} />}
+        </div>
+        <h2 style={{ fontFamily:'Syne, sans-serif', fontSize:16, fontWeight:700, color:'var(--text-primary)', letterSpacing:'-0.02em' }}>{title}</h2>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+function ErrorMsg({ msg }) {
+  return (
+    <div style={{ padding:'10px 14px', borderRadius:8, background:'rgba(239,68,68,0.07)', border:'1px solid rgba(239,68,68,0.2)', color:'#f87171', fontSize:13 }}>
+      {msg}
+    </div>
+  )
+}
+
+const H1   = { fontFamily:'Syne, sans-serif', fontSize:28, fontWeight:800, letterSpacing:'-0.03em', marginBottom:8, color:'var(--text-primary)' }
+const SUB  = { color:'var(--text-muted)', fontSize:13.5, lineHeight:1.65 }
+const LABEL = { display:'block', fontSize:11.5, fontWeight:600, color:'var(--text-secondary)', marginBottom:7, letterSpacing:'0.01em' }

@@ -1,11 +1,3 @@
-"""
-Audit Service
--------------
-Every automated decision is logged here with timestamp, actor, and details.
-The audit log is immutable — entries are only ever appended, never modified.
-Suitable for formal government procurement audit trails.
-"""
-
 import hashlib
 import json
 import logging

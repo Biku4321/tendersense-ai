@@ -1,10 +1,3 @@
-"""
-LLM Service
------------
-Thin wrapper around the Google Gemini API.
-All prompts are kept here — separated from business logic.
-"""
-
 import json
 import logging
 from typing import Any
@@ -27,7 +20,7 @@ def _get_client() -> genai.GenerativeModel:
     return genai.GenerativeModel(
         model_name=MODEL,
         generation_config=genai.GenerationConfig(
-            temperature=0.1,        # Low temp for deterministic extraction
+            temperature=0.1,
             max_output_tokens=4096,
         ),
     )
@@ -41,14 +34,12 @@ def call_llm(system_prompt: str, user_prompt: str, expect_json: bool = False) ->
     """
     model = _get_client()
 
-    # Gemini combines system + user into one turn
     full_prompt = f"{system_prompt}\n\n{user_prompt}"
 
     response = model.generate_content(full_prompt)
     raw = response.text
 
     if expect_json:
-        # Strip ```json ... ``` fences if present
         raw = raw.strip()
         if raw.startswith("```"):
             raw = raw.split("\n", 1)[-1]

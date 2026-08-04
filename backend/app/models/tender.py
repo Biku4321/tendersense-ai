@@ -17,11 +17,11 @@ class Criterion(BaseModel):
     label: str                          # Human-readable name, e.g. "Minimum Annual Turnover"
     type: CriterionType
     mandatory: bool = True
-    raw_text: str                       # Exact text from tender document
+    raw_text: str
     threshold: Optional[str] = None    # e.g. "₹5 crore", "3 projects", "valid"
     unit: Optional[str] = None         # e.g. "INR crore", "count", "boolean"
     comparison: Optional[str] = None   # e.g. "gte", "gte", "equals"
-    notes: Optional[str] = None        # Any extraction notes or caveats
+    notes: Optional[str] = None
 
 
 class TenderDocument(BaseModel):
@@ -32,5 +32,5 @@ class TenderDocument(BaseModel):
     tender_number: Optional[str] = None
     raw_text: str = ""
     criteria: list[Criterion] = Field(default_factory=list)
-    extraction_confidence: float = 0.0  # 0–1
+    extraction_confidence: float = 0.0
     extraction_notes: Optional[str] = None

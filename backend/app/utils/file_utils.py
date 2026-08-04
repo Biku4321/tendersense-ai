@@ -1,5 +1,3 @@
-"""File utility helpers."""
-
 import hashlib
 from pathlib import Path
 
