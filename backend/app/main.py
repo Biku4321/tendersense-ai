@@ -1,5 +1,4 @@
 import logging
-import sys
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -14,16 +13,15 @@ from app.middleware.security import SecurityHeadersMiddleware
 
 setup_logging()
 setup_sentry()
-
 logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("Starting TenderSense AI v3...")
+    logger.info("Starting TenderSense AI v4...")
     async with engine.begin() as conn:
-        import app.db.models
-        from app.api.routes.organization import OrganizationModel
+        import app.db.models  # noqa
+        from app.api.routes.organization import OrganizationModel  # noqa
         await conn.run_sync(Base.metadata.create_all)
     logger.info("Database ready.")
     try:
@@ -32,7 +30,7 @@ async def lifespan(app: FastAPI):
         r.ping()
         logger.info("Redis connected.")
     except Exception:
-        logger.warning("Redis not reachable — Celery async tasks disabled. Sync evaluation still works.")
+        logger.warning("Redis not reachable — Celery disabled. Sync evaluation works.")
     yield
     logger.info("Shutting down gracefully...")
     await engine.dispose()
@@ -42,24 +40,19 @@ app = FastAPI(
     lifespan=lifespan,
     title="TenderSense AI",
     description="Explainable AI platform for government tender evaluation.",
-    version="3.0.0",
+    version="4.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
 )
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
-
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(RequestLoggingMiddleware)
 
 allowed_origins = [
-    "http://localhost:5173/",
-    # "http://localhost:3000",
-    # "http://localhost:8000",
-    # "http://127.0.0.1:5173",
-    # "http://127.0.0.1:3000",
-    # "http://127.0.0.1:8000",
+    "http://localhost:5173", "http://localhost:3000", "http://localhost:8000",
+    "http://127.0.0.1:5173", "http://127.0.0.1:3000", "http://127.0.0.1:8000",
 ]
 if settings.frontend_url not in allowed_origins:
     allowed_origins.append(settings.frontend_url)
@@ -78,6 +71,8 @@ from app.api.routes.tasks import router as tasks_router
 from app.api.routes.dashboard import router as dashboard_router
 from app.api.routes.websocket_routes import router as ws_router
 from app.api.routes.organization import router as org_router
+from app.api.routes.intelligence import router as intelligence_router
+from app.api.routes.templates import router as templates_router
 
 app.include_router(auth_router)
 app.include_router(tender.router)
@@ -88,16 +83,19 @@ app.include_router(tasks_router)
 app.include_router(dashboard_router)
 app.include_router(ws_router)
 app.include_router(org_router)
+app.include_router(intelligence_router)
+app.include_router(templates_router)
 
 
 @app.get("/health", tags=["meta"])
 async def health():
     return {
         "status": "ok",
-        "version": "3.0.0",
+        "version": "4.0.0",
         "env": settings.app_env,
         "features": {
             "llm": bool(settings.gemini_api_key),
+            "rag": bool(settings.gemini_api_key),
             "s3": settings.s3_enabled,
             "email": bool(settings.sendgrid_api_key),
             "sentry": bool(settings.sentry_dsn),
@@ -107,10 +105,7 @@ async def health():
 
 @app.get("/", tags=["meta"])
 def root():
-    return {
-        "name": "TenderSense AI v3",
-        "docs": "/docs",
-    }
+    return {"name": "TenderSense AI v4", "docs": "/docs"}
 
 
 if __name__ == "__main__":
